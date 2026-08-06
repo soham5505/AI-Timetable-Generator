@@ -1,0 +1,30 @@
+# Node
+node_modules/
+
+# Logs
+logs
+*.log
+
+# Environment
+.env
+.env.*
+
+# Build
+dist/
+build/
+
+# VS Code
+.vscode/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Coverage
+coverage/
+
+# Prisma
+prisma/dev.db
+
+# Package managers
+.pnpm-store/
