@@ -28,3 +28,6 @@ prisma/dev.db
 
 # Package managers
 .pnpm-store/
+# Node
+node_modules/
+

@@ -1,0 +1,137 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        Int      @id @default(autoincrement())
+  name      String
+  email     String   @unique
+  password  String
+  createdAt DateTime @default(now())
+}
+
+model Department {
+  id        Int       @id @default(autoincrement())
+  name      String    @unique
+  code      String    @unique
+
+  teachers  Teacher[]
+  subjects  Subject[]
+
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+}
+
+model Teacher {
+  id           Int        @id @default(autoincrement())
+  name         String
+  email        String     @unique
+  phone        String?
+  designation  String?
+
+  departmentId Int
+  department   Department @relation(fields: [departmentId], references: [id])
+
+  assignments  TeachingAssignment[]
+  timetables   Timetable[]
+
+  createdAt    DateTime   @default(now())
+}
+
+model Subject {
+  id           Int        @id @default(autoincrement())
+  name         String
+  code         String     @unique
+  credits      Int
+
+  departmentId Int
+  department   Department @relation(fields: [departmentId], references: [id])
+
+  assignments  TeachingAssignment[]
+  timetables   Timetable[]
+
+  createdAt    DateTime   @default(now())
+}
+
+model Classroom {
+  id        Int      @id @default(autoincrement())
+  name      String
+  building  String
+  capacity  Int
+
+  timetables Timetable[]
+
+  createdAt DateTime @default(now())
+}
+
+model Semester {
+  id        Int      @id @default(autoincrement())
+  name      String
+  number    Int      @unique
+
+  assignments TeachingAssignment[]
+  timetables  Timetable[]
+
+  createdAt DateTime @default(now())
+}
+
+model TimeSlot {
+  id        Int      @id @default(autoincrement())
+  day       String
+  startTime String
+  endTime   String
+
+  timetables Timetable[]
+
+  createdAt DateTime @default(now())
+}
+
+model TeachingAssignment {
+  id         Int      @id @default(autoincrement())
+
+  teacherId  Int
+  subjectId  Int
+  semesterId Int
+
+  periodsPerWeek Int
+
+  teacher    Teacher  @relation(fields: [teacherId], references: [id])
+  subject    Subject  @relation(fields: [subjectId], references: [id])
+  semester   Semester @relation(fields: [semesterId], references: [id])
+
+  createdAt  DateTime @default(now())
+
+  @@unique([teacherId, subjectId, semesterId])
+}
+
+model Timetable {
+  id          Int      @id @default(autoincrement())
+
+  teacherId   Int
+  subjectId   Int
+  classroomId Int
+  semesterId  Int
+  timeSlotId  Int
+
+  teacher     Teacher   @relation(fields: [teacherId], references: [id])
+  subject     Subject   @relation(fields: [subjectId], references: [id])
+  classroom   Classroom @relation(fields: [classroomId], references: [id])
+  semester    Semester  @relation(fields: [semesterId], references: [id])
+  timeSlot    TimeSlot  @relation(fields: [timeSlotId], references: [id])
+
+  createdAt   DateTime @default(now())
+
+  // A semester cannot have two classes in one time slot
+  @@unique([semesterId, timeSlotId])
+
+  // A teacher cannot teach two classes in one time slot
+  @@unique([teacherId, timeSlotId])
+
+  // A classroom cannot host two classes in one time slot
+  @@unique([classroomId, timeSlotId])
+}
