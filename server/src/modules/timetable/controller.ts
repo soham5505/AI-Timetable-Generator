@@ -5,6 +5,8 @@ import {
   getTimetableById,
   updateTimetable,
   deleteTimetable,
+  moveTimetable,
+  ScheduleConflictError
 } from "./service";
 
 export const createTimetableController = async (
@@ -162,6 +164,60 @@ export const deleteTimetableController = async (
     return res.status(500).json({
       success: false,
       message: "Internal Server Error",
+    });
+  }
+};
+
+// ============================================================================
+// Phase 3: Move Timetable Controller
+// ============================================================================
+export const moveTimetableController = async (
+  req: Request,
+  res: Response
+) => {
+  try {
+    const id = Number(req.params.id);
+    const { timeSlotId } = req.body;
+
+    if (!timeSlotId) {
+      return res.status(400).json({
+        success: false,
+        message: "timeSlotId is required",
+      });
+    }
+
+    const updatedTimetable = await moveTimetable(id, Number(timeSlotId));
+
+    return res.status(200).json({
+      success: true,
+      message: "Timetable moved successfully",
+      data: updatedTimetable,
+    });
+  } catch (error: any) {
+    // If it's our structured conflict error
+    if (error instanceof ScheduleConflictError) {
+      return res.status(409).json({
+        success: false,
+        error: "SCHEDULE_CONFLICT",
+        message: error.mockAiExplanation, // Mock AI serves as natural message
+        conflicts: error.conflicts,
+      });
+    }
+
+    // If it's Prisma P2002 (fallback safety net in case our validation missed something complex)
+    if (error.code === 'P2002') {
+      return res.status(409).json({
+        success: false,
+        error: "SCHEDULE_CONFLICT",
+        message: "A database constraint was violated, indicating a schedule conflict.",
+        conflicts: [{ type: "DATABASE_CONSTRAINT", field: error.meta?.target }],
+      });
+    }
+
+    console.error(error);
+    return res.status(500).json({
+      success: false,
+      message: error.message || "Internal Server Error",
     });
   }
 };
