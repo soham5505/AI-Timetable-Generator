@@ -19,13 +19,15 @@ export const createTeachingAssignmentController = async (
       subjectId,
       semesterId,
       periodsPerWeek,
+      isLab,
     } = req.body;
 
     const assignment = await createTeachingAssignment(
       Number(teacherId),
       Number(subjectId),
       Number(semesterId),
-      Number(periodsPerWeek)
+      Number(periodsPerWeek),
+      Boolean(isLab)
     );
 
     return res.status(201).json({
@@ -108,6 +110,7 @@ export const updateTeachingAssignmentController = async (
       subjectId,
       semesterId,
       periodsPerWeek,
+      isLab,
     } = req.body;
 
     const assignment = await updateTeachingAssignment(
@@ -115,7 +118,8 @@ export const updateTeachingAssignmentController = async (
       Number(teacherId),
       Number(subjectId),
       Number(semesterId),
-      Number(periodsPerWeek)
+      Number(periodsPerWeek),
+      isLab !== undefined ? Boolean(isLab) : undefined
     );
 
     return res.status(200).json({

@@ -6,6 +6,7 @@ import {
   updateDepartmentController,
   deleteDepartmentController,
 } from "./controller";
+import { validateDepartment, validateId } from "../../middleware/validation.middleware";
 
 const router = Router();
 
@@ -13,15 +14,15 @@ const router = Router();
 router.get("/", getAllDepartmentsController);
 
 // Get Department by ID
-router.get("/:id", getDepartmentByIdController);
+router.get("/:id", validateId("department"), getDepartmentByIdController);
 
 // Create Department
-router.post("/", createDepartmentController);
+router.post("/", validateDepartment, createDepartmentController);
 
 // Update Department
-router.put("/:id", updateDepartmentController);
+router.put("/:id", validateId("department"), validateDepartment, updateDepartmentController);
 
 // Delete Department
-router.delete("/:id", deleteDepartmentController);
+router.delete("/:id", validateId("department"), deleteDepartmentController);
 
 export default router;

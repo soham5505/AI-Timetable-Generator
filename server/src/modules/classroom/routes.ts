@@ -6,6 +6,7 @@ import {
   updateClassroomController,
   deleteClassroomController,
 } from "./controller";
+import { validateClassroom, validateId } from "../../middleware/validation.middleware";
 
 const router = Router();
 
@@ -13,15 +14,15 @@ const router = Router();
 router.get("/", getAllClassroomsController);
 
 // Get Classroom by ID
-router.get("/:id", getClassroomByIdController);
+router.get("/:id", validateId("classroom"), getClassroomByIdController);
 
 // Create Classroom
-router.post("/", createClassroomController);
+router.post("/", validateClassroom, createClassroomController);
 
 // Update Classroom
-router.put("/:id", updateClassroomController);
+router.put("/:id", validateId("classroom"), validateClassroom, updateClassroomController);
 
 // Delete Classroom
-router.delete("/:id", deleteClassroomController);
+router.delete("/:id", validateId("classroom"), deleteClassroomController);
 
 export default router;

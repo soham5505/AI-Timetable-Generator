@@ -6,6 +6,7 @@ import {
   updateSubjectController,
   deleteSubjectController,
 } from "./controller";
+import { validateId, validateSubject } from "../../middleware/validation.middleware";
 
 const router = Router();
 
@@ -13,15 +14,15 @@ const router = Router();
 router.get("/", getAllSubjectsController);
 
 // Get Subject by ID
-router.get("/:id", getSubjectByIdController);
+router.get("/:id", validateId("subject"), getSubjectByIdController);
 
 // Create Subject
-router.post("/", createSubjectController);
+router.post("/", validateSubject, createSubjectController);
 
 // Update Subject
-router.put("/:id", updateSubjectController);
+router.put("/:id", validateId("subject"), validateSubject, updateSubjectController);
 
 // Delete Subject
-router.delete("/:id", deleteSubjectController);
+router.delete("/:id", validateId("subject"), deleteSubjectController);
 
 export default router;

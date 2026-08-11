@@ -36,9 +36,9 @@ function DraggableClass({ entry }: { entry: any }) {
 }
 
 // Droppable Cell Component
-function DroppableCell({ slot, generatedEntries }: { slot: any, generatedEntries: any[] }) {
+function DroppableCell({ slot, generatedEntries, dayTimeId }: { slot: any, generatedEntries: any[], dayTimeId: string }) {
     const { isOver, setNodeRef } = useDroppable({
-        id: `slot-${slot?.id || Math.random()}`, // Needs ID from backend (for valid slot)
+        id: slot ? `slot-${slot.id}` : `empty-slot-${dayTimeId}`,
         data: slot,
         disabled: !slot
     });
@@ -83,8 +83,8 @@ export default function TimetableGrid() {
                 api.getTimeSlots(),
                 api.getTimetables()
             ]);
-            setSlots(slotsRes.data || []);
-            setTimetables(timetablesRes.data || []);
+            setSlots(slotsRes.data?.data || slotsRes.data || []);
+            setTimetables(timetablesRes.data?.data || timetablesRes.data || []);
             setError(null);
         } catch (err) {
             console.error(err);
@@ -255,7 +255,7 @@ export default function TimetableGrid() {
                                                 const generatedEntries = slot ? timetables.filter(t => t.timeSlotId === slot.id) : [];
 
                                                 return (
-                                                    <DroppableCell key={`${day}-${timeLabel}`} slot={slot} generatedEntries={generatedEntries} />
+                                                    <DroppableCell key={`${day}-${timeLabel}`} dayTimeId={`${day}-${timeLabel}`} slot={slot} generatedEntries={generatedEntries} />
                                                 )
                                             })}
                                         </div>

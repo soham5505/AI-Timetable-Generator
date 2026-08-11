@@ -5,13 +5,15 @@ const prisma = new PrismaClient();
 export const createClassroom = async (
   name: string,
   building: string,
-  capacity: number
+  capacity: number,
+  isLabRoom: boolean = false
 ) => {
   const classroom = await prisma.classroom.create({
     data: {
       name,
       building,
       capacity,
+      isLabRoom,
     },
   });
 
@@ -42,7 +44,8 @@ export const updateClassroom = async (
   id: number,
   name: string,
   building: string,
-  capacity: number
+  capacity: number,
+  isLabRoom?: boolean
 ) => {
   const classroom = await prisma.classroom.update({
     where: {
@@ -52,6 +55,7 @@ export const updateClassroom = async (
       name,
       building,
       capacity,
+      ...(isLabRoom !== undefined && { isLabRoom }),
     },
   });
 

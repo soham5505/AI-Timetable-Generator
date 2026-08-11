@@ -6,7 +6,8 @@ export const createTeachingAssignment = async (
   teacherId: number,
   subjectId: number,
   semesterId: number,
-  periodsPerWeek: number
+  periodsPerWeek: number,
+  isLab: boolean = false
 ) => {
   const assignment = await prisma.teachingAssignment.create({
     data: {
@@ -14,6 +15,7 @@ export const createTeachingAssignment = async (
       subjectId,
       semesterId,
       periodsPerWeek,
+      isLab,
     },
   });
 
@@ -55,7 +57,8 @@ export const updateTeachingAssignment = async (
   teacherId: number,
   subjectId: number,
   semesterId: number,
-  periodsPerWeek: number
+  periodsPerWeek: number,
+  isLab?: boolean
 ) => {
   const assignment = await prisma.teachingAssignment.update({
     where: {
@@ -66,6 +69,7 @@ export const updateTeachingAssignment = async (
       subjectId,
       semesterId,
       periodsPerWeek,
+      ...(isLab !== undefined && { isLab }),
     },
   });
 

@@ -6,6 +6,7 @@ import {
   updateTimeSlotController,
   deleteTimeSlotController,
 } from "./controller";
+import { validateId, validateTimeSlot } from "../../middleware/validation.middleware";
 
 const router = Router();
 
@@ -13,15 +14,15 @@ const router = Router();
 router.get("/", getAllTimeSlotsController);
 
 // Get TimeSlot by ID
-router.get("/:id", getTimeSlotByIdController);
+router.get("/:id", validateId("timeSlot"), getTimeSlotByIdController);
 
 // Create TimeSlot
-router.post("/", createTimeSlotController);
+router.post("/", validateTimeSlot, createTimeSlotController);
 
 // Update TimeSlot
-router.put("/:id", updateTimeSlotController);
+router.put("/:id", validateId("timeSlot"), validateTimeSlot, updateTimeSlotController);
 
 // Delete TimeSlot
-router.delete("/:id", deleteTimeSlotController);
+router.delete("/:id", validateId("timeSlot"), deleteTimeSlotController);
 
 export default router;

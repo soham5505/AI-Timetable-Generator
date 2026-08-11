@@ -12,4 +12,5 @@ export interface LoginInput {
 export interface JwtPayload {
   id: number;
   email: string;
+  role: "ADMIN" | "VIEWER";
 }

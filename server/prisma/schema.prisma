@@ -7,11 +7,17 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+enum UserRole {
+  ADMIN
+  VIEWER
+}
+
 model User {
   id        Int      @id @default(autoincrement())
   name      String
   email     String   @unique
   password  String
+  role      UserRole @default(ADMIN)
   createdAt DateTime @default(now())
 }
 
@@ -63,6 +69,7 @@ model Classroom {
   name      String
   building  String
   capacity  Int
+  isLabRoom Boolean  @default(false)
 
   timetables Timetable[]
 
@@ -99,6 +106,7 @@ model TeachingAssignment {
   semesterId Int
 
   periodsPerWeek Int
+  isLab          Boolean  @default(false)
 
   teacher    Teacher  @relation(fields: [teacherId], references: [id])
   subject    Subject  @relation(fields: [subjectId], references: [id])
@@ -117,6 +125,8 @@ model Timetable {
   classroomId Int
   semesterId  Int
   timeSlotId  Int
+  isPublished Boolean  @default(false)
+  publishedAt DateTime?
 
   teacher     Teacher   @relation(fields: [teacherId], references: [id])
   subject     Subject   @relation(fields: [subjectId], references: [id])

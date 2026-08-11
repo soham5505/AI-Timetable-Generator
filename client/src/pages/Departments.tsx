@@ -1,0 +1,2 @@
+import { CrudPage } from '../components/CrudPage';
+export default function Departments() { return <CrudPage title="Departments" description="Set up academic departments before adding staff and subjects." resource="departments" fields={[{ key: 'name', label: 'Name', required: true }, { key: 'code', label: 'Code', required: true }]} columns={[{ label: 'Code', value: d => d.code }, { label: 'Name', value: d => d.name }]} />; }

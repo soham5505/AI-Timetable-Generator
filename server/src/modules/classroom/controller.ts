@@ -12,12 +12,13 @@ export const createClassroomController = async (
   res: Response
 ) => {
   try {
-    const { name, building, capacity } = req.body;
+    const { name, building, capacity, isLabRoom } = req.body;
 
     const classroom = await createClassroom(
       name,
       building,
-      Number(capacity)
+      Number(capacity),
+      Boolean(isLabRoom)
     );
 
     return res.status(201).json({
@@ -95,13 +96,14 @@ export const updateClassroomController = async (
   try {
     const id = Number(req.params.id);
 
-    const { name, building, capacity } = req.body;
+    const { name, building, capacity, isLabRoom } = req.body;
 
     const classroom = await updateClassroom(
       id,
       name,
       building,
-      Number(capacity)
+      Number(capacity),
+      isLabRoom !== undefined ? Boolean(isLabRoom) : undefined
     );
 
     return res.status(200).json({

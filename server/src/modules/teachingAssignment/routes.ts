@@ -6,6 +6,7 @@ import {
   updateTeachingAssignmentController,
   deleteTeachingAssignmentController,
 } from "./controller";
+import { validateId, validateTeachingAssignment } from "../../middleware/validation.middleware";
 
 const router = Router();
 
@@ -13,15 +14,15 @@ const router = Router();
 router.get("/", getAllTeachingAssignmentsController);
 
 // Get Teaching Assignment by ID
-router.get("/:id", getTeachingAssignmentByIdController);
+router.get("/:id", validateId("teachingAssignment"), getTeachingAssignmentByIdController);
 
 // Create Teaching Assignment
-router.post("/", createTeachingAssignmentController);
+router.post("/", validateTeachingAssignment, createTeachingAssignmentController);
 
 // Update Teaching Assignment
-router.put("/:id", updateTeachingAssignmentController);
+router.put("/:id", validateId("teachingAssignment"), validateTeachingAssignment, updateTeachingAssignmentController);
 
 // Delete Teaching Assignment
-router.delete("/:id", deleteTeachingAssignmentController);
+router.delete("/:id", validateId("teachingAssignment"), deleteTeachingAssignmentController);
 
 export default router;

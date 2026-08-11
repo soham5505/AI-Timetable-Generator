@@ -1,15 +1,16 @@
 import { authenticate } from "../middleware/auth.middleware";
 import { Router } from "express";
 import { AuthController } from "./auth.controller";
+import { validateLogin, validateRegistration } from "../middleware/validation.middleware";
 
 const router = Router();
 const authController = new AuthController();
 
-router.post("/register", (req, res) =>
+router.post("/register", validateRegistration, (req, res) =>
   authController.register(req, res)
 );
 
-router.post("/login", (req, res) =>
+router.post("/login", validateLogin, (req, res) =>
   authController.login(req, res)
 );
 
