@@ -1,0 +1,2 @@
+import { CrudPage } from '../components/CrudPage';
+export default function TimeSlots() { return <CrudPage title="Time Slots" description="Create the recurring weekly periods used by the scheduler." resource="timeslots" fields={[{ key: 'day', label: 'Day', required: true }, { key: 'startTime', label: 'Start time', type: 'time', required: true }, { key: 'endTime', label: 'End time', type: 'time', required: true }]} columns={[{ label: 'Day', value: s => s.day }, { label: 'Start', value: s => s.startTime }, { label: 'End', value: s => s.endTime }]} />; }

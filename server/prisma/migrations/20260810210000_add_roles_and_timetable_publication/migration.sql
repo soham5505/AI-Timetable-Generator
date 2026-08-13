@@ -1,0 +1,7 @@
+CREATE TYPE "UserRole" AS ENUM ('ADMIN', 'VIEWER');
+
+ALTER TABLE "User" ADD COLUMN "role" "UserRole" NOT NULL DEFAULT 'ADMIN';
+
+ALTER TABLE "Timetable"
+  ADD COLUMN "isPublished" BOOLEAN NOT NULL DEFAULT false,
+  ADD COLUMN "publishedAt" TIMESTAMP(3);

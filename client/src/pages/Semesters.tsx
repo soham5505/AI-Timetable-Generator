@@ -1,0 +1,2 @@
+import { CrudPage } from '../components/CrudPage';
+export default function Semesters() { return <CrudPage title="Semesters" description="Define the student cohorts whose schedules will be generated." resource="semesters" fields={[{ key: 'name', label: 'Name', required: true }, { key: 'number', label: 'Number', type: 'number', min: 1, required: true }]} columns={[{ label: 'Number', value: s => s.number }, { label: 'Name', value: s => s.name }]} />; }
