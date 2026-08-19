@@ -31,3 +31,5 @@ prisma/dev.db
 # Node
 node_modules/
 
+__pycache__/
+*.pyc

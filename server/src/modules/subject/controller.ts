@@ -17,14 +17,18 @@ export const createSubjectController = async (
       code,
       credits,
       departmentId,
+      description,
+      isActive
     } = req.body;
 
-    const subject = await createSubject(
+    const subject = await createSubject({
       name,
       code,
-      Number(credits),
-      Number(departmentId)
-    );
+      credits: Number(credits),
+      departmentId: Number(departmentId),
+      description: description ?? null,
+      isActive: isActive !== undefined ? Boolean(isActive) : true,
+    });
 
     return res.status(201).json({
       success: true,
@@ -32,7 +36,7 @@ export const createSubjectController = async (
       data: subject,
     });
   } catch (error) {
-    console.error(error);
+    console.error("createSubjectController error:", error);
 
     return res.status(500).json({
       success: false,
@@ -46,7 +50,8 @@ export const getAllSubjectsController = async (
   res: Response
 ) => {
   try {
-    const subjects = await getAllSubjects();
+    const includeInactive = req.query.includeInactive === "true";
+    const subjects = await getAllSubjects(includeInactive);
 
     return res.status(200).json({
       success: true,
@@ -54,7 +59,7 @@ export const getAllSubjectsController = async (
       data: subjects,
     });
   } catch (error) {
-    console.error(error);
+    console.error("getAllSubjectsController error:", error);
 
     return res.status(500).json({
       success: false,
@@ -85,7 +90,7 @@ export const getSubjectByIdController = async (
       data: subject,
     });
   } catch (error) {
-    console.error(error);
+    console.error("getSubjectByIdController error:", error);
 
     return res.status(500).json({
       success: false,
@@ -106,15 +111,18 @@ export const updateSubjectController = async (
       code,
       credits,
       departmentId,
+      description,
+      isActive
     } = req.body;
 
-    const subject = await updateSubject(
-      id,
-      name,
-      code,
-      Number(credits),
-      Number(departmentId)
-    );
+    const subject = await updateSubject(id, {
+      ...(name !== undefined ? { name } : {}),
+      ...(code !== undefined ? { code } : {}),
+      ...(credits !== undefined ? { credits: Number(credits) } : {}),
+      ...(departmentId !== undefined ? { departmentId: Number(departmentId) } : {}),
+      ...(description !== undefined ? { description } : {}),
+      ...(isActive !== undefined ? { isActive: Boolean(isActive) } : {}),
+    });
 
     return res.status(200).json({
       success: true,
@@ -122,7 +130,7 @@ export const updateSubjectController = async (
       data: subject,
     });
   } catch (error) {
-    console.error(error);
+    console.error("updateSubjectController error:", error);
 
     return res.status(500).json({
       success: false,
@@ -146,7 +154,7 @@ export const deleteSubjectController = async (
       data: subject,
     });
   } catch (error) {
-    console.error(error);
+    console.error("deleteSubjectController error:", error);
 
     return res.status(500).json({
       success: false,

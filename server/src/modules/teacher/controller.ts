@@ -5,156 +5,105 @@ import {
   getTeacherById,
   updateTeacher,
   deleteTeacher,
+  type CreateTeacherInput,
 } from "./service";
 
-export const createTeacherController = async (
-  req: Request,
-  res: Response
-) => {
+export const createTeacherController = async (req: Request, res: Response) => {
   try {
-    const {
-      name,
-      email,
-      phone,
-      designation,
-      departmentId,
-    } = req.body;
+    const input: CreateTeacherInput = {
+      name: req.body.name,
+      email: req.body.email,
+      phone: req.body.phone,
+      designation: req.body.designation,
+      departmentId: Number(req.body.departmentId),
+      employeeId: req.body.employeeId,
+      isActive: req.body.isActive !== undefined ? Boolean(req.body.isActive) : true,
+    };
 
-    const teacher = await createTeacher(
-      name,
-      email,
-      phone,
-      designation,
-      Number(departmentId)
-    );
+    const teacher = await createTeacher(input);
 
     return res.status(201).json({
       success: true,
-      message: "Teacher created successfully",
+      message: "Faculty member created successfully",
       data: teacher,
     });
   } catch (error) {
     console.error(error);
-
-    return res.status(500).json({
-      success: false,
-      message: "Internal Server Error",
-    });
+    return res.status(500).json({ success: false, message: "Internal Server Error" });
   }
 };
 
-export const getAllTeachersController = async (
-  req: Request,
-  res: Response
-) => {
+export const getAllTeachersController = async (req: Request, res: Response) => {
   try {
     const teachers = await getAllTeachers();
-
     return res.status(200).json({
       success: true,
-      message: "Teachers fetched successfully",
+      message: "Faculty members fetched successfully",
       data: teachers,
     });
   } catch (error) {
     console.error(error);
-
-    return res.status(500).json({
-      success: false,
-      message: "Internal Server Error",
-    });
+    return res.status(500).json({ success: false, message: "Internal Server Error" });
   }
 };
 
-export const getTeacherByIdController = async (
-  req: Request,
-  res: Response
-) => {
+export const getTeacherByIdController = async (req: Request, res: Response) => {
   try {
     const id = Number(req.params.id);
-
     const teacher = await getTeacherById(id);
 
     if (!teacher) {
-      return res.status(404).json({
-        success: false,
-        message: "Teacher not found",
-      });
+      return res.status(404).json({ success: false, message: "Faculty member not found" });
     }
 
     return res.status(200).json({
       success: true,
-      message: "Teacher fetched successfully",
+      message: "Faculty member fetched successfully",
       data: teacher,
     });
   } catch (error) {
     console.error(error);
-
-    return res.status(500).json({
-      success: false,
-      message: "Internal Server Error",
-    });
+    return res.status(500).json({ success: false, message: "Internal Server Error" });
   }
 };
 
-export const updateTeacherController = async (
-  req: Request,
-  res: Response
-) => {
+export const updateTeacherController = async (req: Request, res: Response) => {
   try {
     const id = Number(req.params.id);
+    const input: CreateTeacherInput = {
+      name: req.body.name,
+      email: req.body.email,
+      phone: req.body.phone,
+      designation: req.body.designation,
+      departmentId: Number(req.body.departmentId),
+      employeeId: req.body.employeeId,
+      isActive: req.body.isActive !== undefined ? Boolean(req.body.isActive) : true,
+    };
 
-    const {
-      name,
-      email,
-      phone,
-      designation,
-      departmentId,
-    } = req.body;
-
-    const teacher = await updateTeacher(
-      id,
-      name,
-      email,
-      phone,
-      designation,
-      Number(departmentId)
-    );
+    const teacher = await updateTeacher(id, input);
 
     return res.status(200).json({
       success: true,
-      message: "Teacher updated successfully",
+      message: "Faculty member updated successfully",
       data: teacher,
     });
   } catch (error) {
     console.error(error);
-
-    return res.status(500).json({
-      success: false,
-      message: "Internal Server Error",
-    });
+    return res.status(500).json({ success: false, message: "Internal Server Error" });
   }
 };
 
-export const deleteTeacherController = async (
-  req: Request,
-  res: Response
-) => {
+export const deleteTeacherController = async (req: Request, res: Response) => {
   try {
     const id = Number(req.params.id);
-
     const teacher = await deleteTeacher(id);
-
     return res.status(200).json({
       success: true,
-      message: "Teacher deleted successfully",
+      message: "Faculty member deleted successfully",
       data: teacher,
     });
   } catch (error) {
     console.error(error);
-
-    return res.status(500).json({
-      success: false,
-      message: "Internal Server Error",
-    });
+    return res.status(500).json({ success: false, message: "Internal Server Error" });
   }
 };

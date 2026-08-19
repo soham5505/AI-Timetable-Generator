@@ -21,6 +21,14 @@ model User {
   createdAt DateTime @default(now())
 }
 
+enum ResourceType {
+  CLASSROOM
+  LAB
+  WORKSHOP
+  SEMINAR_ROOM
+  OTHER
+}
+
 model Department {
   id        Int       @id @default(autoincrement())
   name      String    @unique
@@ -28,6 +36,11 @@ model Department {
 
   teachers  Teacher[]
   subjects  Subject[]
+  programs  Program[]
+  zones     Zone[]
+
+  preferredDepartmentRooms Classroom[] @relation("PreferredDepartmentRooms")
+  allowedDepartmentRooms   Classroom[] @relation("AllowedDepartmentRooms")
 
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
@@ -40,11 +53,24 @@ model Teacher {
   phone        String?
   designation  String?
 
+  // Phase 3 additions — purely additive, all default-safe
+  employeeId   String?    @unique  // optional staff/employee number
+  isActive     Boolean    @default(true)
+  updatedAt    DateTime   @updatedAt @default(now())
+
   departmentId Int
   department   Department @relation(fields: [departmentId], references: [id])
 
-  assignments  TeachingAssignment[]
-  timetables   Timetable[]
+  assignments    TeachingAssignment[]
+  timetables     Timetable[]
+
+  // Phase 3 faculty relations
+  eligibilities  FacultyEligibility[]
+  availabilities FacultyAvailability[]
+  workload       FacultyWorkload?
+
+  // Phase 7B-6 teaching requirements relation
+  teachingRequirements TeachingRequirement[]
 
   createdAt    DateTime   @default(now())
 }
@@ -54,26 +80,57 @@ model Subject {
   name         String
   code         String     @unique
   credits      Int
+  description  String?    // Phase 5: optional academic description
+  isActive     Boolean    @default(true) // Phase 5: soft-delete flag
 
   departmentId Int
   department   Department @relation(fields: [departmentId], references: [id])
 
-  assignments  TeachingAssignment[]
-  timetables   Timetable[]
+  assignments          TeachingAssignment[]
+  timetables           Timetable[]
+
+  // Phase 3 back-relation — a subject may appear in many faculty eligibility records
+  eligibilities        FacultyEligibility[]
+
+  // Phase 5 back-relation
+  teachingRequirements TeachingRequirement[]
+
+  // Phase 6 back-relation
+  combinedClasses      CombinedClass[]
 
   createdAt    DateTime   @default(now())
 }
 
 model Classroom {
-  id        Int      @id @default(autoincrement())
-  name      String
-  building  String
-  capacity  Int
-  isLabRoom Boolean  @default(false)
+  id           Int          @id @default(autoincrement())
+  name         String
+  building     String       @default("") // Kept for 100% backward compatibility
+  buildingId   Int?
+  buildingRef  Building?    @relation(fields: [buildingId], references: [id], onDelete: SetNull)
+  zoneId       Int?
+  zone         Zone?        @relation(fields: [zoneId], references: [id], onDelete: SetNull)
+  capacity     Int
+  isLabRoom    Boolean      @default(false) // Kept for backward compatibility
+  type         ResourceType @default(CLASSROOM)
+  isActive     Boolean      @default(true)
+  capabilities String[]     @default([])
+  posX         Int?
+  posY         Int?
+
+  preferredPrograms   Program[]    @relation("PreferredProgramRooms")
+  allowedPrograms     Program[]    @relation("AllowedProgramRooms")
+  restrictedPrograms  Program[]    @relation("RestrictedProgramRooms")
+
+  preferredDepartments Department[] @relation("PreferredDepartmentRooms")
+  allowedDepartments   Department[] @relation("AllowedDepartmentRooms")
 
   timetables Timetable[]
 
   createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt @default(now())
+
+  @@index([buildingId])
+  @@index([zoneId])
 }
 
 model Semester {
@@ -87,13 +144,193 @@ model Semester {
   createdAt DateTime @default(now())
 }
 
+// ─────────────────────────────────────────────
+// Phase 2 — Campus Infrastructure & Resources
+// ─────────────────────────────────────────────
+
+/// A physical building on campus (e.g., "Admin Building", "Electrical Building").
+model Building {
+  id          Int      @id @default(autoincrement())
+  name        String   @unique
+  code        String   @unique
+  description String?
+  isActive    Boolean  @default(true)
+
+  zones       Zone[]
+  rooms       Classroom[]
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+/// A logical zone or department area inside a building (e.g., "IT Zone", "MCA Area").
+model Zone {
+  id           Int         @id @default(autoincrement())
+  name         String
+  code         String?
+  description  String?
+  buildingId   Int
+  building     Building    @relation(fields: [buildingId], references: [id], onDelete: Cascade)
+  departmentId Int?
+  department   Department? @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  isActive     Boolean     @default(true)
+
+  rooms        Classroom[]
+
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+
+  @@unique([buildingId, name])
+  @@index([buildingId])
+  @@index([departmentId])
+}
+
+// ─────────────────────────────────────────────
+// Phase 1 — Academic Structure (additive, non-breaking)
+// ─────────────────────────────────────────────
+
+/// An academic calendar year (e.g. "2026-27").
+/// Only one may be marked active at a time (enforced by application logic).
+model AcademicYear {
+  id        Int      @id @default(autoincrement())
+  name      String   @unique          // "2026-27"
+  startDate DateTime
+  endDate   DateTime
+  isActive  Boolean  @default(false)
+
+  scheduleProfileId Int?
+  scheduleProfile   ScheduleProfile? @relation(fields: [scheduleProfileId], references: [id], onDelete: SetNull)
+
+  divisions Division[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+/// A program / branch offered by a Department.
+/// A Department may have zero, one, or many Programs.
+/// Programs are reusable across academic years via Division.
+model Program {
+  id           Int        @id @default(autoincrement())
+  name         String                // "Information Technology"
+  code         String     @unique    // "IT"
+
+  departmentId Int?
+  department   Department? @relation(fields: [departmentId], references: [id])
+
+  scheduleProfileId Int?
+  scheduleProfile   ScheduleProfile? @relation(fields: [scheduleProfileId], references: [id], onDelete: SetNull)
+
+  levels  AcademicLevel[]
+
+  preferredRooms  Classroom[] @relation("PreferredProgramRooms")
+  allowedRooms    Classroom[] @relation("AllowedProgramRooms")
+  restrictedRooms Classroom[] @relation("RestrictedProgramRooms")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([departmentId])
+}
+
+/// A year/level within a Program (e.g. "Second Year", "First Year").
+/// orderIndex lets the UI sort them correctly (1 = first, 2 = second …).
+/// Not every Program has 4 levels — MCA has 2, FE has 1, etc.
+model AcademicLevel {
+  id          Int     @id @default(autoincrement())
+  name        String              // "Second Year"
+  orderIndex  Int                 // 1, 2, 3, 4 — used for ordering only
+
+  programId   Int
+  program     Program @relation(fields: [programId], references: [id])
+
+  scheduleProfileId Int?
+  scheduleProfile   ScheduleProfile? @relation(fields: [scheduleProfileId], references: [id], onDelete: SetNull)
+
+  divisions Division[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([programId, orderIndex])
+  @@index([programId])
+}
+
+/// A section/division of students for a specific AcademicYear + AcademicLevel.
+/// e.g. IT → Second Year → 2026-27 → Division A (enrollment: 60)
+model Division {
+  id             Int     @id @default(autoincrement())
+  name           String              // "Division A"
+  enrollment     Int     @default(0) // student count
+  isActive       Boolean @default(true)
+
+  academicYearId  Int
+  academicYear    AcademicYear  @relation(fields: [academicYearId], references: [id])
+
+  academicLevelId Int
+  academicLevel   AcademicLevel @relation(fields: [academicLevelId], references: [id])
+
+  scheduleProfileId Int?
+  scheduleProfile   ScheduleProfile? @relation(fields: [scheduleProfileId], references: [id], onDelete: SetNull)
+
+  batches Batch[]
+
+  // Phase 5 back-relation
+  teachingRequirements TeachingRequirement[]
+
+  // Phase 6 back-relation
+  combinedClasses CombinedClass[] @relation("CombinedClassDivisions")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // A division name must be unique per year+level combination
+  @@unique([academicYearId, academicLevelId, name])
+  @@index([academicYearId])
+  @@index([academicLevelId])
+}
+
+/// A lab/practical batch within a Division.
+/// A Division may have zero, one, or many Batches.
+/// e.g. Division A → Batch A1, Batch A2
+model Batch {
+  id         Int     @id @default(autoincrement())
+  name       String              // "Batch A1"
+  enrollment Int?                // optional: batch-level student count
+  isActive   Boolean @default(true)
+
+  divisionId Int
+  division   Division @relation(fields: [divisionId], references: [id])
+
+  scheduleProfileId Int?
+  scheduleProfile   ScheduleProfile? @relation(fields: [scheduleProfileId], references: [id], onDelete: SetNull)
+
+  timetables Timetable[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Batch name must be unique within a Division
+  @@unique([divisionId, name])
+  @@index([divisionId])
+}
+
 model TimeSlot {
   id        Int      @id @default(autoincrement())
   day       String
   startTime String
   endTime   String
 
-  timetables Timetable[]
+  // Optional relations to Phase 4 schedule structures (non-breaking extension)
+  profileId Int?
+  profile   ScheduleProfile? @relation(fields: [profileId], references: [id], onDelete: SetNull)
+  periodId  Int?
+  period    SchedulePeriod?  @relation(fields: [periodId], references: [id], onDelete: SetNull)
+
+  timetables    Timetable[]
+
+  // Phase 3 back-relation — a time slot may appear in faculty availability rules
+  availabilities FacultyAvailability[]
 
   createdAt DateTime @default(now())
 }
@@ -118,30 +355,330 @@ model TeachingAssignment {
 }
 
 model Timetable {
-  id          Int      @id @default(autoincrement())
+  id              Int      @id @default(autoincrement())
 
-  teacherId   Int
-  subjectId   Int
-  classroomId Int
-  semesterId  Int
-  timeSlotId  Int
-  isPublished Boolean  @default(false)
-  publishedAt DateTime?
+  teacherId       Int
+  subjectId       Int
+  classroomId     Int
+  semesterId      Int
+  timeSlotId      Int
 
-  teacher     Teacher   @relation(fields: [teacherId], references: [id])
-  subject     Subject   @relation(fields: [subjectId], references: [id])
-  classroom   Classroom @relation(fields: [classroomId], references: [id])
-  semester    Semester  @relation(fields: [semesterId], references: [id])
-  timeSlot    TimeSlot  @relation(fields: [timeSlotId], references: [id])
+  // Phase 6 additions: optional batch or combined class scheduling context
+  batchId         Int?
+  combinedClassId Int?
+
+  isPublished     Boolean  @default(false)
+  publishedAt     DateTime?
+
+  teacher       Teacher        @relation(fields: [teacherId], references: [id])
+  subject       Subject        @relation(fields: [subjectId], references: [id])
+  classroom     Classroom      @relation(fields: [classroomId], references: [id])
+  semester      Semester       @relation(fields: [semesterId], references: [id])
+  timeSlot      TimeSlot       @relation(fields: [timeSlotId], references: [id])
+  batch         Batch?         @relation(fields: [batchId], references: [id], onDelete: SetNull)
+  combinedClass CombinedClass? @relation(fields: [combinedClassId], references: [id], onDelete: SetNull)
 
   createdAt   DateTime @default(now())
 
-  // A semester cannot have two classes in one time slot
-  @@unique([semesterId, timeSlotId])
-
+  // Physical resource constraints preserved:
   // A teacher cannot teach two classes in one time slot
   @@unique([teacherId, timeSlotId])
 
   // A classroom cannot host two classes in one time slot
   @@unique([classroomId, timeSlotId])
+
+  @@index([batchId])
+  @@index([combinedClassId])
+}
+
+// ─────────────────────────────────────────────
+// Phase 3 — Faculty Model Extensions
+// ─────────────────────────────────────────────
+
+/// Faculty Teaching Eligibility — records which subjects a faculty member CAN teach.
+/// This is a CAPABILITY record, not a scheduling assignment.
+/// Cross-department teaching is fully supported: a faculty member may be eligible
+/// for subjects outside their home department.
+/// Do NOT confuse with TeachingAssignment (which is the actual per-semester assignment).
+model FacultyEligibility {
+  id        Int     @id @default(autoincrement())
+
+  teacherId Int
+  teacher   Teacher @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+
+  subjectId Int
+  subject   Subject @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
+  @@unique([teacherId, subjectId])
+  @@index([teacherId])
+  @@index([subjectId])
+}
+
+/// Faculty Availability — configures when a faculty member is available or unavailable.
+///
+/// Rules:
+///   isAvailable = true  → explicit availability declaration
+///   isAvailable = false, isSoft = false → HARD unavailability (must not schedule)
+///   isAvailable = false, isSoft = true  → SOFT preference (prefer not to schedule)
+///
+/// timeSlotId is nullable:
+///   NULL  → rule applies to the entire named day (e.g. "no teaching on Wednesday")
+///   set   → rule applies to a specific time slot only
+///
+/// The day field stores the day name as a plain string (e.g. "Monday", "Wednesday").
+/// This deliberately does NOT hardcode a Mon-Fri or Mon-Sat week — it stores whatever
+/// day name is passed in, so future configurable college working-day definitions can
+/// generate the day strings and this model will accept them without schema changes.
+model FacultyAvailability {
+  id          Int      @id @default(autoincrement())
+
+  teacherId   Int
+  teacher     Teacher  @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+
+  day         String   // Day name (e.g. "Monday") — not enum; deliberately open for future configurable working days
+
+  timeSlotId  Int?     // nullable: null = whole-day rule; set = specific slot rule
+  timeSlot    TimeSlot? @relation(fields: [timeSlotId], references: [id], onDelete: SetNull)
+
+  isAvailable Boolean  @default(true)   // true = available, false = unavailable
+  isSoft      Boolean  @default(false)  // only meaningful when isAvailable=false: true = SOFT preference, false = HARD constraint
+
+  note        String?  // optional human-readable note (e.g. "Teaching at another institution")
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // A faculty member can have at most one availability rule per (day, timeSlot) combination.
+  // When timeSlotId is null this becomes unique per (teacherId, day) for whole-day rules.
+  @@unique([teacherId, day, timeSlotId])
+  @@index([teacherId])
+  @@index([timeSlotId])
+}
+
+/// Faculty Workload — optional per-faculty workload limit configuration.
+/// A missing record means no faculty-specific override has been set.
+/// The future college scheduling policy phase will define institution-wide defaults.
+/// The admin UI pre-fills suggested values (20/6/3) as a convenience only — not as enforced defaults.
+model FacultyWorkload {
+  id                    Int     @id @default(autoincrement())
+
+  teacherId             Int     @unique
+  teacher               Teacher @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+
+  maxPeriodsPerWeek     Int?    // Maximum periods/lectures per week (null = no limit set)
+  maxPeriodsPerDay      Int?    // Maximum periods per day (null = no limit set)
+  maxConsecutivePeriods Int?    // Maximum consecutive periods without a break (null = no limit set)
+
+  notes                 String? // Optional admin notes about this workload configuration
+
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  @@index([teacherId])
+}
+
+// ─────────────────────────────────────────────
+// Phase 4 — Time & Schedule Configuration
+// ─────────────────────────────────────────────
+
+enum BreakType {
+  LUNCH
+  SHORT_BREAK
+  OTHER
+}
+
+/// A configurable timetable Schedule Profile (e.g. "FE Schedule", "Regular Engineering Schedule").
+/// Contains operating hours, active working days, and linked periods/breaks.
+model ScheduleProfile {
+  id          Int      @id @default(autoincrement())
+  name        String   @unique
+  description String?
+  workingDays String[] // e.g. ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"]
+  startTime   String   // e.g. "09:15"
+  endTime     String   // e.g. "16:15"
+  isActive    Boolean  @default(true)
+
+  periods      SchedulePeriod[]
+  breaks       ScheduleBreak[]
+  sessionTypes SessionType[]
+  timeSlots    TimeSlot[]
+
+  // Foundation for future profile assignments to academic entities
+  academicYears  AcademicYear[]
+  programs       Program[]
+  academicLevels AcademicLevel[]
+  divisions      Division[]
+  batches        Batch[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+/// Schedulable academic period within a ScheduleProfile (e.g. Period 1: 09:15–10:15).
+model SchedulePeriod {
+  id           Int             @id @default(autoincrement())
+  profileId    Int
+  profile      ScheduleProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  name         String          // "Period 1"
+  periodNumber Int
+  startTime    String          // "09:15"
+  endTime      String          // "10:15"
+  orderIndex   Int
+  isActive     Boolean         @default(true)
+
+  timeSlots TimeSlot[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([profileId, periodNumber])
+  @@unique([profileId, orderIndex])
+  @@index([profileId])
+}
+
+/// Non-schedulable break period within a ScheduleProfile (e.g. Lunch Break: 12:15–13:00).
+model ScheduleBreak {
+  id         Int             @id @default(autoincrement())
+  profileId  Int
+  profile    ScheduleProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  name       String          // "Lunch Break"
+  type       BreakType       @default(LUNCH)
+  startTime  String          // "12:15"
+  endTime    String          // "13:00"
+  orderIndex Int
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([profileId])
+}
+
+/// Configurable Session Type (e.g. Lecture = 60 mins, Practical = 120 mins).
+model SessionType {
+  id              Int              @id @default(autoincrement())
+  name            String           // "Lecture", "Practical", "Tutorial"
+  code            String           @unique // "LEC", "PRAC", "TUT"
+  durationMinutes Int              // 60, 120, etc.
+  description     String?
+  profileId       Int?
+  profile         ScheduleProfile? @relation(fields: [profileId], references: [id], onDelete: SetNull)
+  isActive        Boolean          @default(true)
+
+  // Phase 5 back-relation
+  teachingRequirements TeachingRequirement[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([profileId])
+}
+
+// ─────────────────────────────────────────────
+// Phase 5 — Subject & Teaching Requirements
+// ─────────────────────────────────────────────
+
+/// A scheduling requirement binding a Subject to an academic group (Division).
+///
+/// Answers the question: "How must Subject X be delivered to Division Y?"
+///
+/// Academic group context:
+///   divisionId → Division.academicLevelId → AcademicLevel.programId → Program → Department
+///   Full hierarchy is available without duplicating fields here.
+///
+/// Duration:
+///   durationMinutes = null  → use SessionType.durationMinutes (default)
+///   durationMinutes = N     → override for this specific requirement only
+///
+/// Cross-department subjects:
+///   Subject.departmentId may differ from Division's program's department.
+///   No constraint prevents this — it is the intended design.
+model TeachingRequirement {
+  id              Int            @id @default(autoincrement())
+
+  subjectId       Int
+  subject         Subject        @relation(fields: [subjectId], references: [id])
+
+  divisionId      Int?
+  division        Division?      @relation(fields: [divisionId], references: [id])
+
+  combinedClassId Int?
+  combinedClass   CombinedClass? @relation(fields: [combinedClassId], references: [id], onDelete: Cascade)
+
+  sessionTypeId   Int
+  sessionType     SessionType    @relation(fields: [sessionTypeId], references: [id])
+
+  sessionsPerWeek Int                     // Number of sessions to schedule per week; must be >= 1
+  durationMinutes Int?                    // Optional per-requirement duration override (null = use SessionType default)
+  batchRequired   Boolean    @default(false) // true = split division into batches (actual rotation in Phase 6)
+  isActive        Boolean    @default(true)
+  teacherId       Int?                    // Phase 7B-6: Optional pre-assigned faculty
+  teacher         Teacher?   @relation(fields: [teacherId], references: [id], onDelete: SetNull)
+  notes           String?
+
+  resourceRequirements ResourceRequirement[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Partial unique indexes (divisionId / combinedClassId) enforced in raw migration SQL
+  @@index([subjectId])
+  @@index([divisionId])
+  @@index([combinedClassId])
+  @@index([sessionTypeId])
+  @@index([teacherId])
+}
+
+// ─────────────────────────────────────────────
+// Phase 6 — Combined Classes
+// ─────────────────────────────────────────────
+
+/// A combined class / joint lecture / ILOC shared across multiple Divisions.
+model CombinedClass {
+  id                   Int                   @id @default(autoincrement())
+  name                 String
+  code                 String                @unique
+  subjectId            Int
+  subject              Subject               @relation(fields: [subjectId], references: [id])
+  divisions            Division[]            @relation("CombinedClassDivisions")
+  teachingRequirements TeachingRequirement[]
+  timetables           Timetable[]
+  createdAt            DateTime              @default(now())
+  updatedAt            DateTime              @updatedAt
+
+  @@index([subjectId])
+}
+
+/// A resource characteristic requirement attached to a TeachingRequirement.
+///
+/// Specifies WHAT KIND of room is needed — not which specific room.
+/// The scheduler (Phase 6+) will select a matching Classroom at assignment time.
+///
+/// One TeachingRequirement may have multiple ResourceRequirement rows
+/// (schema supports it; Phase 5 UI exposes exactly one per requirement).
+model ResourceRequirement {
+  id                    Int                 @id @default(autoincrement())
+
+  teachingRequirementId Int
+  teachingRequirement   TeachingRequirement @relation(fields: [teachingRequirementId], references: [id], onDelete: Cascade)
+
+  /// Type of physical space required.
+  resourceType          ResourceType        // CLASSROOM | LAB | WORKSHOP | SEMINAR_ROOM | OTHER
+
+  /// Minimum room capacity required (null = no explicit lower bound).
+  minimumCapacity       Int?
+
+  /// Features the room MUST have (e.g. ["Computers", "Projector"]).
+  requiredCapabilities  String[] @default([])
+
+  /// Features that are preferred but not mandatory (e.g. ["AC", "Smartboard"]).
+  preferredCapabilities String[] @default([])
+
+  notes                 String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([teachingRequirementId])
 }

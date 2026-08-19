@@ -1,27 +1,45 @@
-import { PrismaClient } from "@prisma/client";
+import prisma from "../../lib/prisma";
 
-const prisma = new PrismaClient();
+export interface SubjectInput {
+  name: string;
+  code: string;
+  credits: number;
+  departmentId: number;
+  description?: string | null;
+  isActive?: boolean;
+}
 
-export const createSubject = async (
-  name: string,
-  code: string,
-  credits: number,
-  departmentId: number
-) => {
+export const createSubject = async (data: SubjectInput) => {
   const subject = await prisma.subject.create({
     data: {
-      name,
-      code,
-      credits,
-      departmentId,
+      name: data.name,
+      code: data.code,
+      credits: data.credits,
+      departmentId: data.departmentId,
+      description: data.description ?? null,
+      isActive: data.isActive ?? true,
     },
+    include: {
+      department: { select: { id: true, name: true, code: true } }
+    }
   });
 
   return subject;
 };
 
-export const getAllSubjects = async () => {
+export const getAllSubjects = async (includeInactive = false) => {
   const subjects = await prisma.subject.findMany({
+    where: includeInactive ? {} : { isActive: true },
+    include: {
+      department: { select: { id: true, name: true, code: true } },
+      teachingRequirements: {
+        include: {
+          sessionType: { select: { id: true, name: true, code: true } },
+          division: { select: { id: true, name: true } },
+          resourceRequirements: true
+        }
+      }
+    },
     orderBy: {
       id: "asc",
     },
@@ -32,31 +50,36 @@ export const getAllSubjects = async () => {
 
 export const getSubjectById = async (id: number) => {
   const subject = await prisma.subject.findUnique({
-    where: {
-      id,
-    },
+    where: { id },
+    include: {
+      department: { select: { id: true, name: true, code: true } },
+      teachingRequirements: {
+        include: {
+          sessionType: { select: { id: true, name: true, code: true } },
+          division: { select: { id: true, name: true } },
+          resourceRequirements: true
+        }
+      }
+    }
   });
 
   return subject;
 };
 
-export const updateSubject = async (
-  id: number,
-  name: string,
-  code: string,
-  credits: number,
-  departmentId: number
-) => {
+export const updateSubject = async (id: number, data: Partial<SubjectInput>) => {
   const subject = await prisma.subject.update({
-    where: {
-      id,
-    },
+    where: { id },
     data: {
-      name,
-      code,
-      credits,
-      departmentId,
+      ...(data.name !== undefined ? { name: data.name } : {}),
+      ...(data.code !== undefined ? { code: data.code } : {}),
+      ...(data.credits !== undefined ? { credits: data.credits } : {}),
+      ...(data.departmentId !== undefined ? { departmentId: data.departmentId } : {}),
+      ...(data.description !== undefined ? { description: data.description } : {}),
+      ...(data.isActive !== undefined ? { isActive: data.isActive } : {}),
     },
+    include: {
+      department: { select: { id: true, name: true, code: true } }
+    }
   });
 
   return subject;
@@ -64,9 +87,7 @@ export const updateSubject = async (
 
 export const deleteSubject = async (id: number) => {
   const subject = await prisma.subject.delete({
-    where: {
-      id,
-    },
+    where: { id },
   });
 
   return subject;
